@@ -98,22 +98,28 @@ Example response:
   "app": "running",
   "redis": "connected"
 }
+```
+
 Create Short URL
 POST /shorten
 
 Example request:
 
+```json
 {
   "original_url": "https://example.com"
 }
+```
 
 Example response:
 
+```json
 {
   "original_url": "https://example.com",
   "short_code": "abc123",
   "short_url": "http://localhost:8000/abc123"
 }
+```
 Redirect
 GET /{short_code}
 
