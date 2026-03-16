@@ -32,9 +32,21 @@ def health_check():
 def health():
     try:
         redis_client.ping()
-        return {"status": "ok", "redis": "connected"}
+        return {
+            "status": "ok",
+            "app": "running",
+            "redis": "connected"
+        }
     except redis.RedisError as exc:
-        raise HTTPException(status_code=500, detail=f"Redis connection failed: {str(exc)}")
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "status": "error",
+                "app": "running",
+                "redis": "disconnected",
+                "message": str(exc)
+            }
+        )
 
 
 @app.post("/shorten", status_code=status.HTTP_201_CREATED)
