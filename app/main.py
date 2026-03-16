@@ -3,10 +3,15 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, HttpUrl
 import random
 import string
+import redis
+import os
 
 app = FastAPI(title="URL Shortener DevOps Lab")
 
-url_store: dict[str, str] = {}
+REDIS_HOST = os.getenv("REDIS_HOST", "localhost")
+REDIS_PORT = int(os.getenv("REDIS_PORT", 6379))
+
+redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, decode_responses=True)
 
 
 class URLRequest(BaseModel):
@@ -23,14 +28,23 @@ def health_check():
     return {"message": "URL Shortener API is running"}
 
 
+@app.get("/health")
+def health():
+    try:
+        redis_client.ping()
+        return {"status": "ok", "redis": "connected"}
+    except redis.RedisError as exc:
+        raise HTTPException(status_code=500, detail=f"Redis connection failed: {str(exc)}")
+
+
 @app.post("/shorten", status_code=status.HTTP_201_CREATED)
 def shorten_url(request: URLRequest):
     short_code = generate_short_code()
 
-    while short_code in url_store:
+    while redis_client.exists(short_code):
         short_code = generate_short_code()
 
-    url_store[short_code] = str(request.original_url)
+    redis_client.set(short_code, str(request.original_url))
 
     return {
         "original_url": request.original_url,
@@ -41,7 +55,7 @@ def shorten_url(request: URLRequest):
 
 @app.get("/{short_code}")
 def redirect_to_original(short_code: str):
-    original_url = url_store.get(short_code)
+    original_url = redis_client.get(short_code)
 
     if original_url is None:
         raise HTTPException(status_code=404, detail="Short URL not found")
